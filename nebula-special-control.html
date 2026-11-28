@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nebula Special Control</title>
+  <style>
+    :root {
+      --bg: #030305;
+      --rail: rgba(8, 10, 14, 0.42);
+      --glass: rgba(10, 12, 16, 0.28);
+      --glass-hover: rgba(20, 24, 32, 0.45);
+      --border: rgba(255, 255, 255, 0.14);
+      --border-strong: rgba(255, 255, 255, 0.26);
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --text: #f0f3f6;
+      --text-muted: #8a939e;
+      --text-dim: #525964;
+      --accent: #e6edf3;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+      --blue: #58a6ff;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+      --ease-buttery: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      border-radius: 0 !important;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    #blackhole-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: -1;
+      pointer-events: none;
+      background: radial-gradient(circle at 52% 50%, #09090c 0%, #030304 62%, #000000 100%);
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes lineIn {
+      from { opacity: 0; transform: translateX(-4px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .top-bar {
+      height: 36px;
+      background-color: var(--rail);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 14px;
+      font-size: 12px;
+      user-select: none;
+      z-index: 20;
+    }
+
+    .bar-left, .bar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.08em;
+      padding-right: 12px;
+      border-right: 1px solid var(--border);
+      text-transform: uppercase;
+    }
+
+    .ws-pills {
+      display: flex;
+      gap: 4px;
+    }
+
+    .ws-pill {
+      padding: 2px 8px;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s var(--ease-buttery);
+    }
+
+    .ws-pill:hover {
+      color: var(--text);
+      background-color: var(--glass-hover);
+    }
+
+    .ws-pill.active {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background-color: rgba(255, 255, 255, 0.06);
+    }
+
+    .bar-telemetry {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .bar-telemetry span strong {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .status-tag {
+      padding: 1px 7px;
+      border: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .status-tag.sim { color: var(--amber); border-color: rgba(210, 153, 34, 0.45); }
+    .status-tag.live { color: var(--green); border-color: rgba(63, 185, 80, 0.45); }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 44px 1fr 300px;
+      height: calc(100vh - 36px);
+      overflow: hidden;
+    }
+
+    @media (max-width: 900px) {
+      body { height: auto; overflow-y: auto; }
+      .workspace { grid-template-columns: 1fr; height: auto; }
+      .side-rail { display: none; }
+    }
+
+    .side-rail {
+      background-color: var(--rail);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .rail-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+      width: 100%;
+    }
+
+    .rail-btn {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.2s var(--ease-buttery);
+    }
+
+    .rail-btn:hover, .rail-btn.active {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background-color: var(--glass-hover);
+    }
+
+    .rail-vertical-text {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      letter-spacing: 0.18em;
+      font-size: 10px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .tiling-stage {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .tile {
+      background-color: var(--glass);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      animation: fadeSlide 0.45s var(--ease-buttery) backwards;
+      transition: border-color 0.2s var(--ease-buttery), background-color 0.2s var(--ease-buttery);
+    }
+
+    .tile:hover {
+      border-color: var(--border-strong);
+    }
+
+    .tile-header {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      background-color: rgba(12, 15, 20, 0.38);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .tile-header .title {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .lane-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      gap: 14px;
+      transition: background-color 0.2s var(--ease-buttery);
+    }
+    .lane-row:last-child { border-bottom: none; }
+    .lane-row:hover { background-color: var(--glass-hover); }
+    .lane-row.pulse { background-color: rgba(255, 255, 255, 0.1); }
+
+    .lane-id {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 170px;
+    }
+
+    .lane-marker {
+      width: 8px;
+      height: 8px;
+      display: inline-block;
+    }
+
+    .gpio-chip {
+      font-size: 11px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 0 5px;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .lane-meter {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .meter-track {
+      flex: 1;
+      height: 6px;
+      background-color: rgba(255, 255, 255, 0.08);
+      max-width: 260px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      transition: width 0.55s var(--ease-buttery);
+    }
+
+    .meter-num {
+      width: 36px;
+      text-align: right;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .btn {
+      background-color: rgba(18, 22, 28, 0.55);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 4px 11px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.16s var(--ease-buttery);
+    }
+
+    .btn:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-accent {
+      border-color: rgba(63, 185, 80, 0.55);
+      color: var(--green);
+    }
+    .btn-accent:hover {
+      background-color: rgba(63, 185, 80, 0.18);
+      color: #ffffff;
+    }
+
+    .btn-halt {
+      width: 100%;
+      padding: 8px 12px;
+      border-color: rgba(248, 81, 73, 0.55);
+      color: var(--red);
+      background-color: rgba(248, 81, 73, 0.08);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .btn-halt:hover {
+      background-color: var(--red);
+      color: #ffffff;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background-color: rgba(0, 0, 0, 0.42);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 9px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s var(--ease-buttery);
+    }
+    input[type="text"]:focus {
+      border-color: var(--text);
+    }
+
+    .term-tile {
+      flex: 1;
+      min-height: 230px;
+    }
+
+    .term-output {
+      flex: 1;
+      padding: 12px 14px;
+      overflow-y: auto;
+      font-size: 12px;
+      scroll-behavior: smooth;
+    }
+
+    .log-row {
+      padding: 2px 0;
+      word-break: break-all;
+      animation: lineIn 0.2s var(--ease-buttery) forwards;
+    }
+
+    .ts { color: var(--text-dim); margin-right: 8px; }
+    .tag { color: var(--blue); margin-right: 8px; }
+    .tag.ok { color: var(--green); }
+    .tag.warn { color: var(--red); }
+
+    .term-prompt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      background-color: rgba(0, 0, 0, 0.35);
+      font-size: 12px;
+    }
+
+    .term-prompt input {
+      border: none;
+      background: transparent;
+      padding: 0;
+      flex: 1;
+    }
+
+    .cursor {
+      width: 7px;
+      height: 13px;
+      background-color: var(--text);
+      display: inline-block;
+      animation: blink 1.1s infinite;
+    }
+
+    .control-hub {
+      background-color: var(--rail);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+    }
+
+    .hub-block {
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 16px;
+    }
+    .hub-block:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .hub-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin: 0 0 10px 0;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .kv {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: 12px;
+    }
+    .kv li {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+      color: var(--text-muted);
+    }
+    .kv li span:last-child {
+      color: var(--text);
+    }
+
+    pre.api-snippet {
+      margin: 0 0 10px 0;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border-subtle);
+      font-size: 11px;
+      color: var(--text-muted);
+      overflow-x: auto;
+    }
+
+    .launcher-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 14vh;
+      z-index: 50;
+    }
+    .launcher-overlay.open { display: flex; }
+
+    .launcher-box {
+      width: 100%;
+      max-width: 480px;
+      background: rgba(10, 12, 16, 0.88);
+      border: 1px solid var(--border-strong);
+      animation: fadeSlide 0.18s var(--ease-buttery);
+    }
+
+    .launcher-input {
+      padding: 12px 14px !important;
+      border: none !important;
+      border-bottom: 1px solid var(--border) !important;
+      font-size: 13px !important;
+    }
+
+    .launcher-list {
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .launcher-item {
+      padding: 8px 14px;
+      display: flex;
+      justify-content: space-between;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12px;
+    }
+    .launcher-item:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+    }
+    .launcher-item span.hint { color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+  <canvas id="blackhole-canvas" aria-hidden="true"></canvas>
+
+  <header class="top-bar">
+    <div class="bar-left">
+      <span class="brand-mark">NEBULA SPECIAL CONTROL</span>
+      <div class="ws-pills">
+        <span class="ws-pill active" onclick="focusSection('actuators', this)">01:actuators</span>
+        <span class="ws-pill" onclick="focusSection('terminal', this)">02:tty1</span>
+        <span class="ws-pill" onclick="toggleLauncher()">[launcher: ctrl+k]</span>
+      </div>
+    </div>
+
+    <div class="bar-right">
+      <div class="bar-telemetry">
+        <span>host:<strong>rpi3b+</strong></span>
+        <span>soc:<strong>bcm2837b0</strong></span>
+        <span>state:<strong id="bar-state">IDLE</strong></span>
+      </div>
+      <span id="conn-badge" class="status-tag sim">loopback</span>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <nav class="side-rail" aria-label="Control Rail">
+      <div class="rail-group">
+        <button class="rail-btn active" title="Actuators" onclick="focusSection('actuators', this)">IO</button>
+        <button class="rail-btn" title="Terminal" onclick="focusSection('terminal', this)">SH</button>
+        <button class="rail-btn" title="Vision Scan" onclick="RobotAPI.scanConveyor()">CV</button>
+        <button class="rail-btn" title="Command Launcher" onclick="toggleLauncher()">CMD</button>
+      </div>
+      <span class="rail-vertical-text">NEBULA-SPECIAL-CONTROL</span>
+      <div class="rail-group">
+        <button class="rail-btn" title="Reset Bins" onclick="RobotAPI.resetBins()">RST</button>
+      </div>
+    </nav>
+
+    <main class="tiling-stage">
+      <section class="tile" id="tile-actuators">
+        <div class="tile-header">
+          <span class="title">/dev/gpio-pwm :: sorting-lanes</span>
+          <span>4 channels // 50Hz servo</span>
+        </div>
+
+        <div class="lane-row" id="row-plastic">
+          <div class="lane-id">
+            <span class="lane-marker" style="background:#d29922;"></span>
+            <span>plastic/</span>
+            <span class="gpio-chip">GPIO 17</span>
+          </div>
+          <div class="lane-meter">
+            <div class="meter-track"><div id="bar-plastic" class="meter-fill" style="width:20%; background:#d29922;"></div></div>
+            <span id="val-plastic" class="meter-num">20%</span>
+          </div>
+          <button class="btn" data-ai-action="sort-plastic" onclick="RobotAPI.sortItem('plastic')">dispatch</button>
+        </div>
+
+        <div class="lane-row" id="row-organic">
+          <div class="lane-id">
+            <span class="lane-marker" style="background:#3fb950;"></span>
+            <span>organic/</span>
+            <span class="gpio-chip">GPIO 27</span>
+          </div>
+          <div class="lane-meter">
+            <div class="meter-track"><div id="bar-organic" class="meter-fill" style="width:45%; background:#3fb950;"></div></div>
+            <span id="val-organic" class="meter-num">45%</span>
+          </div>
+          <button class="btn" data-ai-action="sort-organic" onclick="RobotAPI.sortItem('organic')">dispatch</button>
+        </div>
+
+        <div class="lane-row" id="row-metal">
+          <div class="lane-id">
+            <span class="lane-marker" style="background:#8b949e;"></span>
+            <span>metal/</span>
+            <span class="gpio-chip">GPIO 22</span>
+          </div>
+          <div class="lane-meter">
+            <div class="meter-track"><div id="bar-metal" class="meter-fill" style="width:10%; background:#8b949e;"></div></div>
+            <span id="val-metal" class="meter-num">10%</span>
+          </div>
+          <button class="btn" data-ai-action="sort-metal" onclick="RobotAPI.sortItem('metal')">dispatch</button>
+        </div>
+
+        <div class="lane-row" id="row-paper">
+          <div class="lane-id">
+            <span class="lane-marker" style="background:#58a6ff;"></span>
+            <span>paper/</span>
+            <span class="gpio-chip">GPIO 23</span>
+          </div>
+          <div class="lane-meter">
+            <div class="meter-track"><div id="bar-paper" class="meter-fill" style="width:30%; background:#58a6ff;"></div></div>
+            <span id="val-paper" class="meter-num">30%</span>
+          </div>
+          <button class="btn" data-ai-action="sort-paper" onclick="RobotAPI.sortItem('paper')">dispatch</button>
+        </div>
+      </section>
+
+      <section class="tile term-tile" id="tile-terminal">
+        <div class="tile-header">
+          <span class="title">pi@raspberrypi:~/nebula-special-control</span>
+          <span id="state-indicator">IDLE</span>
+        </div>
+        <div class="term-output" id="log-terminal" aria-live="polite" onclick="document.getElementById('cli-input').focus()"></div>
+        <div class="term-prompt">
+          <span style="color:var(--green);">pi@raspberrypi</span>:<span style="color:var(--blue);">~</span>$
+          <input type="text" id="cli-input" placeholder="help | sort <type> | scan | status | reset | estop | clear" autocomplete="off" spellcheck="false" />
+          <span class="cursor"></span>
+        </div>
+      </section>
+    </main>
+
+    <aside class="control-hub">
+      <div class="hub-block">
+        <div class="hub-label"><span>daemon socket</span><span>ws</span></div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="ws-url" value="ws://raspberrypi.local:8765" />
+          <button class="btn btn-accent" onclick="connectRobot()">link</button>
+        </div>
+      </div>
+
+      <div class="hub-block">
+        <div class="hub-label"><span>system telemetry</span><span>rpi3b+</span></div>
+        <ul class="kv">
+          <li><span>board</span><span>RPi 3 Model B+</span></li>
+          <li><span>kernel</span><span>Linux aarch64</span></li>
+          <li><span>last_cv</span><span id="meta-detected">none</span></li>
+          <li><span>transport</span><span id="meta-transport">loopback</span></li>
+          <li><span>agent_api</span><span>window.RobotAPI</span></li>
+        </ul>
+      </div>
+
+      <div class="hub-block">
+        <div class="hub-label"><span>external ai ipc</span><span>json</span></div>
+        <pre class="api-snippet">// JS / Agent Control
+RobotAPI.sortItem('plastic');
+RobotAPI.getState();
+
+// postMessage IPC
+window.postMessage({
+  type: 'ROBOT_COMMAND',
+  action: 'sortItem',
+  payload: 'metal'
+}, '*');</pre>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="ai-json-input" value='{"action":"sortItem","payload":"organic"}' />
+          <button class="btn" onclick="runRawAICommand()">exec</button>
+        </div>
+      </div>
+
+      <div class="hub-block">
+        <div class="hub-label"><span>hardware interrupt</span><span>gpio</span></div>
+        <button class="btn btn-halt" onclick="RobotAPI.emergencyStop()">EMERGENCY STOP</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="launcher-overlay" id="launcher" onclick="if(event.target===this)toggleLauncher()">
+    <div class="launcher-box">
+      <input type="text" class="launcher-input" id="launcher-search" placeholder="nebula special control // type command..." autocomplete="off" />
+      <div class="launcher-list" id="launcher-list">
+        <div class="launcher-item" onclick="execFromLauncher('sort plastic')"><span>sort plastic</span><span class="hint">GPIO 17</span></div>
+        <div class="launcher-item" onclick="execFromLauncher('sort organic')"><span>sort organic</span><span class="hint">GPIO 27</span></div>
+        <div class="launcher-item" onclick="execFromLauncher('sort metal')"><span>sort metal</span><span class="hint">GPIO 22</span></div>
+        <div class="launcher-item" onclick="execFromLauncher('sort paper')"><span>sort paper</span><span class="hint">GPIO 23</span></div>
+        <div class="launcher-item" onclick="execFromLauncher('scan')"><span>scan conveyor</span><span class="hint">OpenCV</span></div>
+        <div class="launcher-item" onclick="execFromLauncher('reset')"><span>reset bin counters</span><span class="hint">0%</span></div>
+        <div class="launcher-item" onclick="execFromLauncher('estop')"><span>emergency stop</span><span class="hint">HALT</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function initBlackHole() {
+      const canvas = document.getElementById("blackhole-canvas");
+      const ctx = canvas.getContext("2d");
+      let w, h, cx, cy, baseRadius;
+      const particles = [];
+      const particleCount = 150;
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        cx = w * 0.5;
+        cy = h * 0.5;
+        baseRadius = Math.min(w, h) * 0.16;
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      for (let i = 0; i < particleCount; i++) {
+        particles.push({
+          angle: Math.random() * Math.PI * 2,
+          dist: 1.06 + Math.random() * 1.55,
+          speed: 0.0007 + Math.random() * 0.0016,
+          size: 0.6 + Math.random() * 1.4,
+          alpha: 0.1 + Math.random() * 0.4
+        });
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, w, h);
+
+        const outerGlow = ctx.createRadialGradient(cx, cy, baseRadius * 0.92, cx, cy, baseRadius * 2.8);
+        outerGlow.addColorStop(0, "rgba(255, 255, 255, 0.16)");
+        outerGlow.addColorStop(0.2, "rgba(215, 220, 230, 0.06)");
+        outerGlow.addColorStop(0.55, "rgba(120, 125, 135, 0.02)");
+        outerGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+        ctx.fillStyle = outerGlow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseRadius * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-0.26);
+
+        for (let ring = 0; ring < 3; ring++) {
+          const rx = baseRadius * (1.88 + ring * 0.34);
+          const ry = baseRadius * (0.33 + ring * 0.07);
+          ctx.strokeStyle = `rgba(240, 245, 250, ${0.14 - ring * 0.035})`;
+          ctx.lineWidth = 1.2 - ring * 0.25;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        for (const p of particles) {
+          p.angle += p.speed;
+          const px = Math.cos(p.angle) * baseRadius * p.dist * 1.48;
+          const py = Math.sin(p.angle) * baseRadius * p.dist * 0.31;
+          const behind = Math.sin(p.angle) < 0 && Math.abs(px) < baseRadius * 0.95;
+          if (!behind) {
+            ctx.fillStyle = `rgba(245, 248, 252, ${p.alpha})`;
+            ctx.beginPath();
+            ctx.arc(px, py, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.34)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseRadius * 1.01, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#000000";
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        requestAnimationFrame(draw);
+      }
+
+      requestAnimationFrame(draw);
+    })();
+
+    let socket = null;
+
+    const robotState = {
+      system: "Nebula Special Control",
+      host: "raspberrypi",
+      board: "Raspberry Pi 3 Model B+",
+      status: "IDLE",
+      connected: false,
+      lastDetectedItem: null,
+      bins: { plastic: 20, organic: 45, metal: 10, paper: 30 }
+    };
+
+    function logEvent(tag, message, level = "") {
+      const terminal = document.getElementById("log-terminal");
+      const line = document.createElement("div");
+      const ts = new Date().toISOString().split("T")[1].slice(0, 8);
+      line.className = "log-row";
+      line.innerHTML = `<span class="ts">${ts}</span><span class="tag ${level}">[${tag}]</span><span>${message}</span>`;
+      terminal.appendChild(line);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function logRawHtml(html) {
+      const terminal = document.getElementById("log-terminal");
+      const line = document.createElement("div");
+      line.className = "log-row";
+      line.innerHTML = html;
+      terminal.appendChild(line);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function pulseRow(bin) {
+      const row = document.getElementById(`row-${bin}`);
+      if (!row) return;
+      row.classList.add("pulse");
+      setTimeout(() => row.classList.remove("pulse"), 450);
+    }
+
+    function updateUI() {
+      for (const [bin, level] of Object.entries(robotState.bins)) {
+        document.getElementById(`val-${bin}`).textContent = `${level}%`;
+        document.getElementById(`bar-${bin}`).style.width = `${level}%`;
+      }
+      document.getElementById("state-indicator").textContent = robotState.status;
+      document.getElementById("bar-state").textContent = robotState.status;
+      document.getElementById("meta-detected").textContent = robotState.lastDetectedItem || "none";
+      document.body.dataset.robotState = JSON.stringify(robotState);
+    }
+
+    function sendHardwarePacket(packet) {
+      const raw = JSON.stringify(packet);
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(raw);
+        logEvent("ws:tx", raw, "ok");
+      } else {
+        logEvent("gpio:sim", raw);
+      }
+    }
+
+    function connectRobot() {
+      const url = document.getElementById("ws-url").value.trim();
+      const badge = document.getElementById("conn-badge");
+      try {
+        socket = new WebSocket(url);
+        socket.onopen = () => {
+          robotState.connected = true;
+          badge.textContent = "connected";
+          badge.className = "status-tag live";
+          document.getElementById("meta-transport").textContent = "websocket";
+          logEvent("sys", `linked to ${url}`, "ok");
+        };
+        socket.onmessage = (event) => {
+          logEvent("ws:rx", event.data);
+          try {
+            const data = JSON.parse(event.data);
+            if (data.bins) Object.assign(robotState.bins, data.bins);
+            if (data.detected) robotState.lastDetectedItem = data.detected;
+            updateUI();
+          } catch (_) {}
+        };
+        socket.onerror = () => {
+          logEvent("sys", "socket connection failed; operating in loopback mode", "warn");
+        };
+        socket.onclose = () => {
+          robotState.connected = false;
+          badge.textContent = "loopback";
+          badge.className = "status-tag sim";
+          document.getElementById("meta-transport").textContent = "loopback";
+        };
+      } catch (_) {
+        logEvent("sys", "invalid websocket url", "warn");
+      }
+    }
+
+    function focusSection(name, el) {
+      document.querySelectorAll(".ws-pill, .rail-btn").forEach(n => n.classList.remove("active"));
+      if (el) el.classList.add("active");
+      const target = document.getElementById(`tile-${name}`);
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (name === "terminal") document.getElementById("cli-input").focus();
+    }
+
+    function toggleLauncher() {
+      const overlay = document.getElementById("launcher");
+      overlay.classList.toggle("open");
+      if (overlay.classList.contains("open")) {
+        const input = document.getElementById("launcher-search");
+        input.value = "";
+        input.focus();
+      }
+    }
+
+    function execFromLauncher(cmd) {
+      toggleLauncher();
+      window.RobotAPI.execCommand(cmd);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        toggleLauncher();
+      } else if (e.key === "Escape") {
+        document.getElementById("launcher").classList.remove("open");
+      }
+    });
+
+    window.RobotAPI = {
+      getState() {
+        return JSON.parse(JSON.stringify(robotState));
+      },
+
+      sortItem(category) {
+        const valid = ["plastic", "organic", "metal", "paper"];
+        const target = String(category || "").toLowerCase().trim();
+        if (!valid.includes(target)) {
+          logEvent("err", `unknown category "${category}"`, "warn");
+          return { ok: false, error: "Invalid category" };
+        }
+        if (robotState.bins[target] >= 100) {
+          logEvent("warn", `${target} bin capacity reached (100%)`, "warn");
+          return { ok: false, error: "Bin full" };
+        }
+
+        robotState.status = `SORTING_${target.toUpperCase()}`;
+        robotState.bins[target] = Math.min(100, robotState.bins[target] + 5);
+        pulseRow(target);
+        updateUI();
+
+        sendHardwarePacket({ cmd: "SORT", bin: target, board: "rpi3b+", ts: Date.now() });
+        logEvent("pwm", `dispatched item to ${target}`, "ok");
+
+        setTimeout(() => {
+          if (robotState.status !== "EMERGENCY_STOP") {
+            robotState.status = "IDLE";
+            updateUI();
+          }
+        }, 650);
+
+        return { ok: true, state: this.getState() };
+      },
+
+      scanConveyor() {
+        const samples = ["plastic", "organic", "metal", "paper"];
+        const detected = samples[Math.floor(Math.random() * samples.length)];
+        robotState.lastDetectedItem = detected;
+        updateUI();
+        sendHardwarePacket({ cmd: "SCAN", ts: Date.now() });
+        logEvent("opencv", `classified belt object: ${detected}`);
+        return { ok: true, detected };
+      },
+
+      resetBins() {
+        robotState.bins = { plastic: 0, organic: 0, metal: 0, paper: 0 };
+        updateUI();
+        sendHardwarePacket({ cmd: "RESET_BINS", ts: Date.now() });
+        logEvent("sys", "bin counters zeroed");
+        return { ok: true };
+      },
+
+      emergencyStop() {
+        robotState.status = "EMERGENCY_STOP";
+        updateUI();
+        sendHardwarePacket({ cmd: "ESTOP", priority: 1, ts: Date.now() });
+        logEvent("halt", "EMERGENCY STOP asserted; GPIO PWM pulled LOW", "warn");
+        return { ok: true, status: "STOPPED" };
+      },
+
+      execCommand(rawCmd) {
+        const input = String(rawCmd || "").trim();
+        if (!input) return { ok: false };
+        logRawHtml(`<span style="color:var(--green);">pi@raspberrypi</span>:<span style="color:var(--blue);">~</span>$ ${input}`);
+        const parts = input.toLowerCase().split(/\s+/);
+        const cmd = parts[0];
+        const arg = parts[1];
+
+        switch (cmd) {
+          case "help":
+            logEvent("sh", "commands: sort <plastic|organic|metal|paper>, scan, reset, estop, status, clear");
+            return { ok: true };
+          case "sort":
+            return this.sortItem(arg);
+          case "scan":
+            return this.scanConveyor();
+          case "reset":
+            return this.resetBins();
+          case "estop":
+          case "stop":
+            return this.emergencyStop();
+          case "status":
+            logEvent("stat", JSON.stringify(robotState.bins));
+            return { ok: true, state: this.getState() };
+          case "clear":
+            document.getElementById("log-terminal").innerHTML = "";
+            return { ok: true };
+          default:
+            logEvent("bash", `${cmd}: command not found`, "warn");
+            return { ok: false, error: "Command not found" };
+        }
+      }
+    };
+
+    document.getElementById("cli-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const val = e.target.value;
+        e.target.value = "";
+        window.RobotAPI.execCommand(val);
+      }
+    });
+
+    window.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (msg && msg.type === "ROBOT_COMMAND" && typeof window.RobotAPI[msg.action] === "function") {
+        logEvent("ipc", `exec ${msg.action}(${msg.payload ?? ""})`);
+        const result = window.RobotAPI[msg.action](msg.payload);
+        if (event.source) {
+          event.source.postMessage({ type: "ROBOT_RESPONSE", result }, "*");
+        }
+      }
+    });
+
+    function runRawAICommand() {
+      try {
+        const cmd = JSON.parse(document.getElementById("ai-json-input").value);
+        window.postMessage({ type: "ROBOT_COMMAND", ...cmd }, "*");
+      } catch (_) {
+        logEvent("err", "malformed json payload", "warn");
+      }
+    }
+
+    updateUI();
+    logEvent("init", "Nebula Special Control ready on window.RobotAPI");
+  </script>
+</body>
+</html>
